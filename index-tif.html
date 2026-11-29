@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cách 2 – Đọc trực tiếp GeoTIFF trên Leaflet</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
+  <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const { map, layersCtrl } = createBaseMap();
+    map.setView([41.2262, -81.7046], 17);
+
+    // georaster tự đọc hệ tọa độ (UTM 17N) trong file và chiếu lên bản đồ
+    fetch('data/bellus-road-orthophoto.tif')
+      .then(res => {
+        if (!res.ok) throw new Error('Không tải được file TIF: ' + res.status);
+        return res.arrayBuffer();
+      })
+      .then(parseGeoraster)
+      .then(georaster => {
+        console.log('GeoRaster:', georaster);
+        const layer = new GeoRasterLayer({
+          georaster,
+          opacity: 0.85,
+          resolution: 256
+        }).addTo(map);
+
+        layersCtrl.addOverlay(layer, 'Orthophoto (TIF)');
+        addOpacitySlider(map, layer);
+
+        const b = layer.getBounds();
+        addInfo(map, b);
+        L.rectangle(b, { color: 'red', weight: 1, fill: false }).addTo(map);
+        map.fitBounds(b);
+      })
+      .catch(err => {
+        console.error(err);
+        alert(err.message);
+      });
+  </script>
+</body>
+</html>

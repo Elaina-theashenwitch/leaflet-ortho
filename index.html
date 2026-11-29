@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cách 1 – Orthophoto PNG trên Leaflet</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    // Bounds WGS84 sau khi đã nắn ảnh khớp với OpenStreetMap
+    // (ảnh gốc bị xoay ~53° và sai tỉ lệ; PNG đã được xoay về hướng Bắc,
+    //  chiếu sang EPSG:3857, phần góc thừa trong suốt)
+    // [[lat nam, lng tây], [lat bắc, lng đông]]
+    const bounds = L.latLngBounds(
+      [41.22291993, -81.70861820],
+      [41.22946278, -81.70054414]
+    );
+
+    const { map, layersCtrl } = createBaseMap();
+
+    const ortho = L.imageOverlay('data/bellus-road-orthophoto.png', bounds, {
+      opacity: 0.85,
+      interactive: false
+    }).addTo(map);
+
+    layersCtrl.addOverlay(ortho, 'Orthophoto (PNG)');
+    addOpacitySlider(map, ortho);
+    addInfo(map, bounds);
+
+    // Khung đỏ cho thấy vị trí ảnh (hữu ích khi ảnh quá nhỏ)
+    L.rectangle(bounds, { color: 'red', weight: 1, fill: false }).addTo(map);
+
+    map.fitBounds(bounds);
+  </script>
+</body>
+</html>

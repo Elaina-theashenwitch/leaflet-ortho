@@ -1,0 +1,16 @@
+html, body, #map {
+  height: 100%;
+  margin: 0;
+}
+
+.ctrl {
+  background: #fff;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.ctrl input[type="range"] {
+  vertical-align: middle;
+}
