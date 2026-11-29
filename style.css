@@ -14,3 +14,28 @@ html, body, #map {
 .ctrl input[type="range"] {
   vertical-align: middle;
 }
+
+/* ---------- Phân tích phổ ---------- */
+.spectral {
+  width: 280px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+.spectral label { display: block; margin: 6px 0; }
+.spectral select { margin-left: 6px; font-size: 13px; }
+.spectral input[type="range"] { width: 100%; }
+.sp-head { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.sp-formula { font-size: 11px; color: #555; margin-bottom: 6px; }
+.sp-legend { height: 12px; border-radius: 2px; }
+.sp-legend-lbl { display: flex; justify-content: space-between; font-size: 11px; color: #555; }
+.sp-sub { font-size: 12px; font-weight: 600; margin-top: 8px; }
+.spectral canvas { width: 260px; height: 70px; display: block; }
+.sp-stats { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.sp-stats td { padding: 2px 0; border-bottom: 1px solid #eee; }
+.sp-stats td:last-child { text-align: right; white-space: nowrap; }
+.sp-note { font-size: 11px; color: #777; margin-top: 6px; }
+
+@media (max-width: 600px) {
+  .spectral { width: 240px; }
+  .spectral canvas { width: 220px; }
+}

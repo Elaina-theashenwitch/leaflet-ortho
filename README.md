@@ -43,3 +43,13 @@ File trong `data/`:
   (UTM 17N, có xoay) để mở trong QGIS/ArcGIS
 
 Nếu thấy lệch, click lên bản đồ để lấy tọa độ rồi chỉnh `bounds` trong `index.html`.
+
+## Phân tích phổ
+Tick **Phân tích phổ** trong ô chọn lớp (góc trên bên phải) để bật. Code nằm trong `js/spectral.js`.
+- Ảnh chỉ có 3 kênh R, G, B (không có kênh cận hồng ngoại), nên dùng chỉ số thực vật khả kiến:
+  VARI, GLI, NGRDI, ExG.
+- Lớp chỉ số tô màu đỏ → vàng → xanh (kéo giãn theo phân vị 2–98 %).
+- Bảng bên trái: công thức, chú giải màu, histogram chỉ số và histogram R/G/B, thống kê
+  (min, max, trung bình, độ lệch chuẩn, % và diện tích thực vật).
+- Click lên ảnh: hiện giá trị R, G, B và giá trị chỉ số tại điểm đó.
+- Cần mở qua Live Server hoặc GitHub Pages (không mở bằng file://) để đọc được pixel ảnh.

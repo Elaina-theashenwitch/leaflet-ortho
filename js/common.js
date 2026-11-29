@@ -20,12 +20,11 @@ function createBaseMap() {
 
   L.control.scale({ metric: true, imperial: false }).addTo(map);
 
-  // Click lên bản đồ để xem tọa độ (tiện lấy điểm khống chế)
+  // Click lên bản đồ để xem tọa độ (khi bật "Phân tích phổ" sẽ hiện thêm giá trị phổ)
   map.on('click', e => {
-    L.popup()
-      .setLatLng(e.latlng)
-      .setContent(`${e.latlng.lat.toFixed(8)}, ${e.latlng.lng.toFixed(8)}`)
-      .openOn(map);
+    let html = `${e.latlng.lat.toFixed(8)}, ${e.latlng.lng.toFixed(8)}`;
+    if (typeof map.spectralInfo === 'function') html += map.spectralInfo(e.latlng);
+    L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
   });
 
   return { map, layersCtrl };

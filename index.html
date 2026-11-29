@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Cách 1 – Orthophoto PNG trên Leaflet</title>
+  <title>Leaflet Ortho</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -12,6 +12,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/spectral.js"></script>
   <script>
     // Bounds WGS84 sau khi đã nắn ảnh khớp với OpenStreetMap
     // (ảnh gốc bị xoay ~53° và sai tỉ lệ; PNG đã được xoay về hướng Bắc,
@@ -23,6 +24,7 @@
     );
 
     const { map, layersCtrl } = createBaseMap();
+    addSpectralAnalysis(map, layersCtrl); // mục "Phân tích phổ" trong ô chọn lớp
 
     const ortho = L.imageOverlay('data/bellus-road-orthophoto.png', bounds, {
       opacity: 0.85,
