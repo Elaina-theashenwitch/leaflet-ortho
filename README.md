@@ -7,9 +7,18 @@ leaflet-ortho/
 ├── index-tif.html    Cách 2: đọc trực tiếp GeoTIFF bằng georaster-layer-for-leaflet
 ├── style.css
 ├── js/common.js      Bản đồ nền, thanh chỉnh độ mờ, click xem tọa độ
+├── js/spectral.js    Phân tích phổ
+├── js/detection.js   Lớp "Phát hiện nhà (YOLOE)"
+├── detection/        Nhận diện nhà bằng YOLOE (Python, gộp từ bellus-yoloe)
+│   ├── bellus_detection.py   chạy YOLOE, xuất luôn data/detections.geojson
+│   ├── georef.py             đổi bounding box pixel → GeoJSON WGS84
+│   ├── requirements.txt
+│   ├── models/yoloe-26s-seg.pt
+│   └── outputs/              kết quả mỗi lần chạy (không đưa lên git)
 └── data/
     ├── bellus-road-orthophoto.png   (đã chiếu sang EPSG:3857, nền trong suốt)
-    └── bellus-road-orthophoto.tif   (file gốc, EPSG:32617 – UTM 17N)
+    ├── bellus-road-orthophoto.tif   (file gốc, EPSG:32617 – UTM 17N)
+    └── detections.geojson           (nhà phát hiện bởi YOLOE, WGS84)
 ```
 
 ## Chạy trong VS Code
@@ -53,3 +62,35 @@ Tick **Phân tích phổ** trong ô chọn lớp (góc trên bên phải) để 
   (min, max, trung bình, độ lệch chuẩn, % và diện tích thực vật).
 - Click lên ảnh: hiện giá trị R, G, B và giá trị chỉ số tại điểm đó.
 - Cần mở qua Live Server hoặc GitHub Pages (không mở bằng file://) để đọc được pixel ảnh.
+
+## Phát hiện nhà (YOLOE)
+Tick **Phát hiện nhà (YOLOE)** trong ô chọn lớp để bật (có ở cả `index.html` và `index-tif.html`).
+Code nằm trong `js/detection.js`, dữ liệu đọc từ `data/detections.geojson`.
+- Mỗi nhà là một khung tô màu theo độ tin cậy (xanh ≥ 50 %, vàng 30–50 %, cam < 30 %).
+  Khung bị xoay vì ảnh gốc xoay ~53° so với hướng Bắc.
+- Bảng bên trái: số nhà, tổng diện tích khung, thanh **ngưỡng tin cậy**, nút zoom tới các nhà,
+  tải GeoJSON, tùy chọn hiện khung mẫu (reference) đã dùng để nhắc YOLOE.
+- Click vào một nhà: độ tin cậy, diện tích khung (m²), tọa độ tâm, tọa độ pixel gốc.
+- Đây là dự đoán của mô hình, chưa kiểm chứng.
+
+### Chạy lại nhận diện
+Cần Python 3.11 hoặc 3.12. Mở terminal trong thư mục `detection`:
+```
+python -m pip install -r requirements.txt
+python bellus_detection.py
+```
+Mặc định script đọc `../data/bellus-road-orthophoto_utm17n_georef.tif` (cùng pixel với ảnh gốc của
+bellus-yoloe, nhưng georeference đã nắn). Chạy xong, kết quả lưu trong `detection/outputs/bellus/<thời-gian>/`
+và tự chép `detections.geojson` sang `data/`; tải lại trang web là thấy kết quả mới.
+
+Các tùy chọn của bellus-yoloe vẫn dùng được, ví dụ:
+```
+python bellus_detection.py --conf 0.08 --reference-box 635 254 666 289 --reference-box 650 347 678 366 --reference-box 528 165 552 189
+python bellus_detection.py --select-reference
+```
+Chỉ chuyển một file `detections.json` có sẵn sang GeoJSON:
+```
+python georef.py outputs/bellus/<thời-gian>/detections.json
+```
+File trọng số `models/yoloe-26s-seg.pt` (~31 MB) và thư mục `outputs/` không đưa lên git (xem `.gitignore`).
+Nếu máy khác thiếu file trọng số, chép từ dự án bellus-yoloe vào `detection/models/`.

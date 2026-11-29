@@ -1,0 +1,5 @@
+# Nhận diện YOLOE: trọng số, cache và kết quả từng lần chạy
+detection/models/*.pt
+detection/models/cache/
+detection/outputs/
+__pycache__/

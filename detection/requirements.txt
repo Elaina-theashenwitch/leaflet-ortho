@@ -1,0 +1,5 @@
+ultralytics==8.4.208
+Pillow>=10.0
+numpy>=1.26
+PyYAML>=6.0
+scipy>=1.13

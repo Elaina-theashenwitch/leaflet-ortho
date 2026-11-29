@@ -15,9 +15,11 @@
   <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
   <script src="js/common.js"></script>
   <script src="js/spectral.js"></script>
+  <script src="js/detection.js"></script>
   <script>
     const { map, layersCtrl } = createBaseMap();
     addSpectralAnalysis(map, layersCtrl); // mục "Phân tích phổ" trong ô chọn lớp
+    addHouseDetection(map, layersCtrl);   // mục "Phát hiện nhà (YOLOE)" trong ô chọn lớp
     map.setView([41.2262, -81.7046], 17);
 
     // georaster tự đọc hệ tọa độ (UTM 17N) trong file và chiếu lên bản đồ
