@@ -73,6 +73,7 @@ def main():
     reference_features = detections_to_geojson({'reference_boxes': REFERENCE_BOXES})['metadata']['reference_boxes']
     manifest = {
         'model': MODEL_NAME,
+        'modelBytes': target.stat().st_size,
         'image': IMAGE_NAME,
         'inputSize': [input_width, input_height],
         'imageSize': [width, height],

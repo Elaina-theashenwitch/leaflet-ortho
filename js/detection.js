@@ -10,7 +10,7 @@ const DETECTIONS_URL = 'data/detections.geojson';
 function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
   const D = {
     data: null, minConf: 0, showRefs: false, loading: false, running: false,
-    downloadUrl: url, runStatus: '', loadError: ''
+    downloadUrl: url, runStatus: '', runProgress: null, loadError: ''
   };
   let detector;
 
@@ -59,6 +59,10 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
           <button id="dt-run" type="button">Chạy nhận diện</button>
         </div>
         <div class="dt-meta" id="dt-status" role="status"></div>
+        <div class="dt-progress" id="dt-progress" hidden>
+          <progress id="dt-progress-bar" max="100" aria-labelledby="dt-status"></progress>
+          <span id="dt-progress-value" aria-hidden="true"></span>
+        </div>
         <div id="dt-count">Đang tải…</div>
         <label>Ngưỡng tin cậy: <b id="dt-conf-val">0%</b>
           <input id="dt-conf" type="range" min="0" max="1" step="0.01" value="0">
@@ -134,7 +138,13 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
   function renderRunStatus() {
     if (!panelEl) return;
     panelEl.querySelector('#dt-run').disabled = D.running;
-    panelEl.querySelector('#dt-status').textContent = D.runStatus;
+    const status = panelEl.querySelector('#dt-status');
+    if (status.textContent !== D.runStatus) status.textContent = D.runStatus;
+    const progress = panelEl.querySelector('#dt-progress-bar');
+    panelEl.querySelector('#dt-progress').hidden = !D.running;
+    if (D.runProgress === null) progress.removeAttribute('value');
+    else progress.value = D.runProgress;
+    panelEl.querySelector('#dt-progress-value').textContent = D.runProgress === null ? '' : `${D.runProgress}%`;
   }
 
   function setDetections(gj) {
@@ -148,6 +158,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
     if (D.running) return;
     D.running = true;
     D.runStatus = 'Đang khởi động YOLOE…';
+    D.runProgress = null;
     renderRunStatus();
     try {
       const gj = await new Promise((resolve, reject) => {
@@ -155,6 +166,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
         detector.onmessage = ({ data }) => {
           if (data.status) {
             D.runStatus = data.status;
+            D.runProgress = data.progress ?? null;
             renderRunStatus();
           } else if (data.error) {
             reject(new Error(data.error));
@@ -177,6 +189,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
       D.runStatus = err.message || 'Trình duyệt không chạy được YOLOE.';
     } finally {
       D.running = false;
+      D.runProgress = null;
       renderRunStatus();
     }
   }

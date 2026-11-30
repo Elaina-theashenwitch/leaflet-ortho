@@ -45,6 +45,15 @@ html, body, #map {
 .dt-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
 .dt-actions button { font-size: 12px; cursor: pointer; }
 .dt-meta { font-size: 11px; color: #777; margin-top: 6px; }
+.dt-progress:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.dt-progress progress { flex: 1; min-width: 0; height: 10px; accent-color: #17663a; }
+.dt-progress span { font-size: 11px; font-variant-numeric: tabular-nums; }
+.dt-progress span:empty { display: none; }
 .leaflet-detection-pane path:focus { outline: none; }
 
 @media (max-width: 600px) {

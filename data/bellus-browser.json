@@ -1,5 +1,6 @@
 {
   "model": "bellus-yoloe26s.onnx",
+  "modelBytes": 39209712,
   "image": "bellus-detection-input.png",
   "inputSize": [
     896,

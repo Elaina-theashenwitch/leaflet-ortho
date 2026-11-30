@@ -2,6 +2,36 @@ const runtimeUrl = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 const manifestUrl = new URL('../data/bellus-browser.json', self.location.href);
 let detector;
 
+async function downloadModel(url, modelBytes) {
+  const status = 'Đang tải mô hình YOLOE…';
+  self.postMessage({ status });
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Không tải được mô hình YOLOE.');
+  const encoding = response.headers.get('content-encoding');
+  // Fetch exposes decoded bytes, even if the CDN sends a compressed response.
+  const length = modelBytes ?? (encoding && encoding !== 'identity'
+    ? 0 : Number(response.headers.get('content-length')));
+  if (!response.body || !(length > 0)) {
+    return response.arrayBuffer();
+  }
+
+  let loaded = 0;
+  let percent = 0;
+  self.postMessage({ status, progress: percent });
+  const stream = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      loaded += chunk.byteLength;
+      const next = Math.min(100, Math.floor(100 * loaded / length));
+      if (next !== percent) {
+        percent = next;
+        self.postMessage({ status, progress: percent });
+      }
+      controller.enqueue(chunk);
+    }
+  }));
+  return new Response(stream).arrayBuffer();
+}
+
 async function loadDetector() {
   const response = await fetch(manifestUrl);
   if (!response.ok) throw new Error('Không tải được cấu hình nhận diện Bellus Road.');
@@ -11,14 +41,16 @@ async function loadDetector() {
   ort.env.wasm.wasmPaths = runtimeUrl;
   ort.env.wasm.numThreads = 1;
 
-  const [session, imageResponse] = await Promise.all([
-    ort.InferenceSession.create(new URL(config.model, manifestUrl).href, { executionProviders: ['wasm'] }),
+  const [model, imageResponse] = await Promise.all([
+    downloadModel(new URL(config.model, manifestUrl), config.modelBytes),
     fetch(new URL(config.image, manifestUrl))
   ]);
   if (!imageResponse.ok) throw new Error('Không tải được ảnh đầu vào Bellus Road.');
+  self.postMessage({ status: 'Đang khởi tạo mô hình YOLOE…' });
   const bitmap = await createImageBitmap(await imageResponse.blob());
   const image = prepareImage(bitmap, config.inputSize);
   bitmap.close();
+  const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
   return { config, session, image };
 }
 
@@ -128,7 +160,6 @@ function toGeoJSON(detections, config) {
 self.onmessage = async () => {
   try {
     if (!detector) {
-      self.postMessage({ status: 'Đang tải mô hình YOLOE…' });
       detector = loadDetector().catch(error => {
         detector = null;
         throw error;
