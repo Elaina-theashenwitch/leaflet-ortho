@@ -1,6 +1,6 @@
 // =====================================================================
 // PHÁT HIỆN NHÀ (YOLOE)
-// Vẽ các bounding box WGS84 từ GeoJSON có sẵn hoặc từ máy chủ YOLOE.
+// Vẽ các bounding box WGS84 từ GeoJSON có sẵn hoặc từ YOLOE trong trình duyệt.
 // Lớp "Phát hiện nhà (YOLOE)" được thêm vào cùng ô chọn lớp với OSM / Esri,
 // tắt mặc định giống "Phân tích phổ" nên không ảnh hưởng các tính năng cũ.
 // =====================================================================
@@ -12,6 +12,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
     data: null, minConf: 0, showRefs: false, loading: false, running: false,
     downloadUrl: url, runStatus: '', loadError: ''
   };
+  let detector;
 
   // Pane riêng, nằm trên ảnh orthophoto (400) và lớp phân tích phổ (450)
   if (!map.getPane('detectionPane')) {
@@ -146,27 +147,34 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
   async function runDetection() {
     if (D.running) return;
     D.running = true;
-    D.runStatus = 'YOLOE đang phân tích ảnh Bellus Road…';
+    D.runStatus = 'Đang khởi động YOLOE…';
     renderRunStatus();
     try {
-      const res = await fetch('api/detections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+      const gj = await new Promise((resolve, reject) => {
+        detector ||= new Worker('js/detection-worker.js');
+        detector.onmessage = ({ data }) => {
+          if (data.status) {
+            D.runStatus = data.status;
+            renderRunStatus();
+          } else if (data.error) {
+            reject(new Error(data.error));
+          } else {
+            resolve(data.result);
+          }
+        };
+        detector.onerror = event => {
+          detector.terminate();
+          detector = null;
+          reject(new Error(event.message || 'Không khởi động được YOLOE trong trình duyệt.'));
+        };
+        detector.postMessage('detect');
       });
-      if (!res.ok) {
-        const error = await res.json().catch(() => null);
-        throw new Error(error?.error || 'Hãy mở bản đồ bằng python detection/server.py để chạy YOLOE.');
-      }
-      const gj = await res.json();
-      if (gj.type !== 'FeatureCollection' || !Array.isArray(gj.features)) {
-        throw new Error('Máy chủ trả về GeoJSON không hợp lệ.');
-      }
       if (D.downloadUrl !== url) URL.revokeObjectURL(D.downloadUrl);
       D.downloadUrl = URL.createObjectURL(new Blob([JSON.stringify(gj)], { type: 'application/geo+json' }));
       setDetections(gj);
       D.runStatus = `Nhận diện xong · ${gj.features.length} bounding box.`;
     } catch (err) {
-      D.runStatus = err instanceof TypeError ? 'Không kết nối được với máy chủ YOLOE.' : err.message;
+      D.runStatus = err.message || 'Trình duyệt không chạy được YOLOE.';
     } finally {
       D.running = false;
       renderRunStatus();

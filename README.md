@@ -9,8 +9,10 @@ leaflet-ortho/
 ├── js/common.js      Bản đồ nền, thanh chỉnh độ mờ, click xem tọa độ
 ├── js/spectral.js    Phân tích phổ
 ├── js/detection.js   Lớp bounding box và nút chạy YOLOE trên bản đồ
+├── js/detection-worker.js  chạy YOLOE trong trình duyệt bằng WebAssembly
 ├── detection/        Nhận diện nhà bằng YOLOE (Python, gộp từ bellus-yoloe)
-│   ├── server.py             phục vụ bản đồ và API nhận diện
+│   ├── server.py             máy chủ bản đồ và API Python tùy chọn
+│   ├── export_browser.py     xuất mô hình ONNX và ảnh cho trình duyệt
 │   ├── bellus_detection.py   chạy YOLOE, xuất luôn data/detections.geojson
 │   ├── georef.py             đổi bounding box pixel → GeoJSON WGS84
 │   ├── requirements.txt
@@ -22,7 +24,32 @@ leaflet-ortho/
     └── detections.geojson           (nhà phát hiện bởi YOLOE, WGS84)
 ```
 
-## Chạy nhận diện từ trình duyệt
+## Chạy nhận diện trong trình duyệt
+
+Mở [bản đồ trên GitHub Pages](https://elaina-theashenwitch.github.io/leaflet-ortho/),
+bật lớp **Phát hiện nhà (YOLOE)** rồi bấm **Chạy nhận diện**. Trình duyệt tải
+mô hình ONNX (~39 MB) ở lần chạy đầu và dùng WebAssembly để nhận diện
+trên ảnh Bellus Road. Mô hình quét toàn ảnh với ngưỡng 8%, dùng mái nhà
+cạnh bể bơi cùng hai mái nhà khác làm mẫu. Thanh **Ngưỡng tin cậy** lọc
+các khung đã nhận diện. Nút **Tải GeoJSON** tải kết quả đang hiển thị.
+
+Cả bản đồ PNG và GeoTIFF dùng cùng mô hình. Để thử cục bộ, có thể mở qua Live Server
+hoặc `python -m http.server 5500`.
+
+### Xuất lại mô hình cho trình duyệt
+
+Đặt trọng số gốc `yoloe-26s-seg.pt` vào `detection/models/`. Từ thư mục dự án,
+dùng môi trường Python với các thư viện trong `detection/requirements.txt`, cài thêm
+`onnx` rồi chạy `python detection/export_browser.py`. Script ghi mô hình, ảnh
+và cấu hình tọa độ vào `data/`.
+
+Mô hình ONNX được xuất từ YOLOE-26s của Ultralytics với các khung mẫu của
+Bellus Road. Các nguồn để tái tạo là [mã Ultralytics](https://github.com/ultralytics/ultralytics),
+[trọng số YOLOE gốc](https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26s-seg.pt) và
+[`detection/export_browser.py`](detection/export_browser.py).
+Phần mô hình YOLOE được phân phối theo [AGPL-3.0](detection/YOLOE-LICENSE.txt).
+
+### Máy chủ Python tùy chọn
 
 Dùng Python 3.11 hoặc 3.12. Từ thư mục `leaflet-ortho`, chạy:
 
@@ -31,19 +58,10 @@ python -m pip install -r detection/requirements.txt
 python detection/server.py
 ```
 
-Mở [bản đồ PNG](http://127.0.0.1:5500/) hoặc [bản đồ GeoTIFF](http://127.0.0.1:5500/index-tif.html).
-Bật lớp **Phát hiện nhà (YOLOE)**, rồi bấm **Chạy nhận diện**. Máy chủ chạy
-YOLOE-26s trên ảnh Bellus Road bằng CPU, với mái nhà cạnh bể bơi và hai mái
-nhà khác làm mẫu. Ngưỡng chạy mô hình là 8%. Thanh **Ngưỡng tin cậy** trên
-bản đồ lọc các khung đã nhận diện. Các bounding box xuất hiện ngay khi
-xử lý xong và nút **Tải GeoJSON** tải kết quả của lượt chạy đó.
-
-Máy chủ mặc định lắng nghe ở `127.0.0.1:5500`. Có thể đổi cổng bằng `--port`.
+Máy chủ phục vụ bản đồ và API nhận diện Python `POST /api/detections`.
+Mặc định máy chủ lắng nghe ở `127.0.0.1:5500`. Có thể đổi cổng bằng `--port`.
 Để mở từ thiết bị khác trong cùng mạng, chạy `python detection/server.py --bind 0.0.0.0`
 và truy cập địa chỉ IP của máy chạy Python qua cổng 5500.
-Nếu đưa tính năng lên web, dịch vụ lưu trữ cần chạy được Python và phục vụ
-`POST /api/detections` cùng origin với bản đồ. Live Server và GitHub Pages
-hiển thị được lớp từ GeoJSON có sẵn.
 
 ## Xem bản đồ tĩnh trong VS Code
 1. File → Open Folder… → chọn thư mục `leaflet-ortho`.
