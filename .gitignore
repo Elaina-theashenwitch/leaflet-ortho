@@ -3,3 +3,4 @@ detection/models/*.pt
 detection/models/cache/
 detection/outputs/
 __pycache__/
+.venv/

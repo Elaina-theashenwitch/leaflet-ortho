@@ -8,8 +8,9 @@ leaflet-ortho/
 ├── style.css
 ├── js/common.js      Bản đồ nền, thanh chỉnh độ mờ, click xem tọa độ
 ├── js/spectral.js    Phân tích phổ
-├── js/detection.js   Lớp "Phát hiện nhà (YOLOE)"
+├── js/detection.js   Lớp bounding box và nút chạy YOLOE trên bản đồ
 ├── detection/        Nhận diện nhà bằng YOLOE (Python, gộp từ bellus-yoloe)
+│   ├── server.py             phục vụ bản đồ và API nhận diện
 │   ├── bellus_detection.py   chạy YOLOE, xuất luôn data/detections.geojson
 │   ├── georef.py             đổi bounding box pixel → GeoJSON WGS84
 │   ├── requirements.txt
@@ -21,7 +22,30 @@ leaflet-ortho/
     └── detections.geojson           (nhà phát hiện bởi YOLOE, WGS84)
 ```
 
-## Chạy trong VS Code
+## Chạy nhận diện từ trình duyệt
+
+Dùng Python 3.11 hoặc 3.12. Từ thư mục `leaflet-ortho`, chạy:
+
+```powershell
+python -m pip install -r detection/requirements.txt
+python detection/server.py
+```
+
+Mở [bản đồ PNG](http://127.0.0.1:5500/) hoặc [bản đồ GeoTIFF](http://127.0.0.1:5500/index-tif.html).
+Bật lớp **Phát hiện nhà (YOLOE)**, rồi bấm **Chạy nhận diện**. Máy chủ chạy
+YOLOE-26s trên ảnh Bellus Road bằng CPU, với mái nhà cạnh bể bơi và hai mái
+nhà khác làm mẫu. Ngưỡng chạy mô hình là 8%. Thanh **Ngưỡng tin cậy** trên
+bản đồ lọc các khung đã nhận diện. Các bounding box xuất hiện ngay khi
+xử lý xong và nút **Tải GeoJSON** tải kết quả của lượt chạy đó.
+
+Máy chủ mặc định lắng nghe ở `127.0.0.1:5500`. Có thể đổi cổng bằng `--port`.
+Để mở từ thiết bị khác trong cùng mạng, chạy `python detection/server.py --bind 0.0.0.0`
+và truy cập địa chỉ IP của máy chạy Python qua cổng 5500.
+Nếu đưa tính năng lên web, dịch vụ lưu trữ cần chạy được Python và phục vụ
+`POST /api/detections` cùng origin với bản đồ. Live Server và GitHub Pages
+hiển thị được lớp từ GeoJSON có sẵn.
+
+## Xem bản đồ tĩnh trong VS Code
 1. File → Open Folder… → chọn thư mục `leaflet-ortho`.
 2. Cài extension **Live Server** (tác giả Ritwick Dey).
 3. Chuột phải `index.html` → **Open with Live Server**.
@@ -64,8 +88,8 @@ Tick **Phân tích phổ** trong ô chọn lớp (góc trên bên phải) để 
 - Cần mở qua Live Server hoặc GitHub Pages (không mở bằng file://) để đọc được pixel ảnh.
 
 ## Phát hiện nhà (YOLOE)
-Tick **Phát hiện nhà (YOLOE)** trong ô chọn lớp để bật (có ở cả `index.html` và `index-tif.html`).
-Code nằm trong `js/detection.js`, dữ liệu đọc từ `data/detections.geojson`.
+Bật **Phát hiện nhà (YOLOE)** trong ô chọn lớp ở một trong hai trang.
+Lớp đọc kết quả có sẵn từ `data/detections.geojson` khi mở lần đầu.
 - Mỗi nhà là một khung tô màu theo độ tin cậy (xanh ≥ 50 %, vàng 30–50 %, cam < 30 %).
   Khung bị xoay vì ảnh gốc xoay ~53° so với hướng Bắc.
 - Bảng bên trái: số nhà, tổng diện tích khung, thanh **ngưỡng tin cậy**, nút zoom tới các nhà,

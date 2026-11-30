@@ -1,7 +1,6 @@
 // =====================================================================
 // PHÁT HIỆN NHÀ (YOLOE)
-// Đọc data/detections.geojson do detection/bellus_detection.py sinh ra
-// (bounding box pixel đã chuyển sang WGS84) và vẽ lên bản đồ.
+// Vẽ các bounding box WGS84 từ GeoJSON có sẵn hoặc từ máy chủ YOLOE.
 // Lớp "Phát hiện nhà (YOLOE)" được thêm vào cùng ô chọn lớp với OSM / Esri,
 // tắt mặc định giống "Phân tích phổ" nên không ảnh hưởng các tính năng cũ.
 // =====================================================================
@@ -9,7 +8,10 @@
 const DETECTIONS_URL = 'data/detections.geojson';
 
 function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
-  const D = { data: null, minConf: 0, showRefs: false, loading: false };
+  const D = {
+    data: null, minConf: 0, showRefs: false, loading: false, running: false,
+    downloadUrl: url, runStatus: '', loadError: ''
+  };
 
   // Pane riêng, nằm trên ảnh orthophoto (400) và lớp phân tích phổ (450)
   if (!map.getPane('detectionPane')) {
@@ -52,6 +54,10 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
       const div = L.DomUtil.create('div', 'ctrl detection');
       div.innerHTML = `
         <div class="dt-head">Phát hiện nhà (YOLOE)</div>
+        <div class="dt-actions">
+          <button id="dt-run" type="button">Chạy nhận diện</button>
+        </div>
+        <div class="dt-meta" id="dt-status" role="status"></div>
         <div id="dt-count">Đang tải…</div>
         <label>Ngưỡng tin cậy: <b id="dt-conf-val">0%</b>
           <input id="dt-conf" type="range" min="0" max="1" step="0.01" value="0">
@@ -64,7 +70,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
         </div>
         <div class="dt-actions">
           <button id="dt-zoom" type="button">Zoom tới các nhà</button>
-          <a id="dt-dl" href="${url}" download="detections.geojson">Tải GeoJSON</a>
+          <a id="dt-dl" download="detections.geojson">Tải GeoJSON</a>
         </div>
         <div class="dt-meta" id="dt-meta"></div>
         <div class="sp-note">Dự đoán của mô hình, chưa kiểm chứng. Kiểm tra lại trước khi dùng để đếm nhà.</div>`;
@@ -80,6 +86,8 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
     if (panelEl) return;
     panel.addTo(map);
     panelEl = panel.getContainer();
+    panelEl.querySelector('#dt-run').addEventListener('click', runDetection);
+    renderRunStatus();
     const conf = panelEl.querySelector('#dt-conf');
     conf.value = D.minConf;
     conf.addEventListener('input', e => { D.minConf = +e.target.value; render(); });
@@ -94,6 +102,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
       if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [panelEl.offsetWidth + 40, 40], paddingBottomRight: [40, 40], maxZoom: 20 });
     });
     if (D.data) render();
+    else if (D.loadError) panelEl.querySelector('#dt-count').textContent = D.loadError;
   }
   function hidePanel() {
     if (!panelEl) return;
@@ -111,6 +120,7 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
     const area = housesLayer.getLayers()
       .reduce((s, l) => s + (l.feature.properties.area_m2 || 0), 0);
     panelEl.querySelector('#dt-conf-val').textContent = `${Math.round(D.minConf * 100)}%`;
+    panelEl.querySelector('#dt-dl').href = D.downloadUrl;
     panelEl.querySelector('#dt-count').innerHTML =
       `Hiển thị <b>${shown}</b> / ${total} nhà` +
       (area ? `<br>Tổng diện tích hộp: ${Math.round(area).toLocaleString('vi-VN')} m²` : '');
@@ -120,22 +130,64 @@ function addHouseDetection(map, layersCtrl, url = DETECTIONS_URL) {
         .filter(Boolean).join(' · ');
   }
 
+  function renderRunStatus() {
+    if (!panelEl) return;
+    panelEl.querySelector('#dt-run').disabled = D.running;
+    panelEl.querySelector('#dt-status').textContent = D.runStatus;
+  }
+
+  function setDetections(gj) {
+    D.data = gj;
+    refsLayer.clearLayers();
+    refsLayer.addData({ type: 'FeatureCollection', features: gj.metadata?.reference_boxes || [] });
+    render();
+  }
+
+  async function runDetection() {
+    if (D.running) return;
+    D.running = true;
+    D.runStatus = 'YOLOE đang phân tích ảnh Bellus Road…';
+    renderRunStatus();
+    try {
+      const res = await fetch('api/detections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.error || 'Hãy mở bản đồ bằng python detection/server.py để chạy YOLOE.');
+      }
+      const gj = await res.json();
+      if (gj.type !== 'FeatureCollection' || !Array.isArray(gj.features)) {
+        throw new Error('Máy chủ trả về GeoJSON không hợp lệ.');
+      }
+      if (D.downloadUrl !== url) URL.revokeObjectURL(D.downloadUrl);
+      D.downloadUrl = URL.createObjectURL(new Blob([JSON.stringify(gj)], { type: 'application/geo+json' }));
+      setDetections(gj);
+      D.runStatus = `Nhận diện xong · ${gj.features.length} bounding box.`;
+    } catch (err) {
+      D.runStatus = err instanceof TypeError ? 'Không kết nối được với máy chủ YOLOE.' : err.message;
+    } finally {
+      D.running = false;
+      renderRunStatus();
+    }
+  }
+
   function load() {
     if (D.data || D.loading) return;
     D.loading = true;
+    D.loadError = '';
+    if (panelEl) panelEl.querySelector('#dt-count').textContent = 'Đang tải…';
     fetch(url)
       .then(res => {
         if (!res.ok) throw new Error(`Không tải được ${url} (${res.status}). Chạy detection/bellus_detection.py để tạo file.`);
         return res.json();
       })
-      .then(gj => {
-        D.data = gj;
-        refsLayer.addData({ type: 'FeatureCollection', features: (gj.metadata && gj.metadata.reference_boxes) || [] });
-        render();
-      })
+      .then(gj => { if (!D.data) setDetections(gj); })
       .catch(err => {
         console.error(err);
-        if (panelEl) panelEl.querySelector('#dt-count').textContent = err.message;
+        D.loadError = err.message;
+        if (panelEl && !D.data) panelEl.querySelector('#dt-count').textContent = D.loadError;
       })
       .finally(() => { D.loading = false; });
   }

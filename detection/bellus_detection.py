@@ -23,10 +23,10 @@ TILE_SIZE = 256
 OVERLAP = 0.30
 CLASSES = ["building"]  # Other examples: "storage shed", "swimming pool"
 CONFIDENCE = 0.15
+BELLUS_VISUAL_CONFIDENCE = 0.08
 MODEL = "yoloe-26s-seg.pt"
-# Manually selected roof examples on THIS Bellus orthophoto, in original pixels.
-# These are reference prompts, not automatically discovered ground truth.
-REFERENCE_BOXES = [[635, 254, 666, 289], [650, 347, 678, 366]]
+# Roof beside the swimming pool, followed by two roofs across the intersection.
+REFERENCE_BOXES = [[528, 165, 552, 189], [635, 254, 666, 289], [650, 347, 678, 366]]
 
 
 def starts(length, size, stride):
@@ -84,7 +84,7 @@ def main(argv=None):
     parser.add_argument('--tile-size', type=int, default=TILE_SIZE)
     parser.add_argument('--overlap', type=float, default=OVERLAP)
     parser.add_argument('--classes', nargs='+', default=CLASSES)
-    parser.add_argument('--conf', type=float, default=CONFIDENCE)
+    parser.add_argument('--conf', type=float)
     parser.add_argument('--model', default=MODEL)
     parser.add_argument('--mode', choices=['visual', 'text'], default='visual')
     parser.add_argument('--reference-box', nargs=4, type=float, action='append',
@@ -92,7 +92,11 @@ def main(argv=None):
     parser.add_argument('--select-reference', action='store_true', help='Draw roof examples in an OpenCV window.')
     parser.add_argument('--device', default='cpu', help='cpu or CUDA device index such as 0')
     parser.add_argument('--tile-only', action='store_true')
+    parser.add_argument('--no-publish', action='store_true', help='Keep GeoJSON in the run directory.')
     args = parser.parse_args(argv)
+    is_bellus = args.image.resolve() == IMAGE_PATH
+    if args.conf is None:
+        args.conf = BELLUS_VISUAL_CONFIDENCE if args.mode == 'visual' and is_bellus else CONFIDENCE
     if args.tile_size < 32 or not 0 <= args.overlap < 1 or not 0 < args.conf <= 1:
         parser.error('tile-size >= 32, 0 <= overlap < 1, 0 < conf <= 1 required')
     stride = max(1, round(args.tile_size * (1-args.overlap)))
@@ -145,7 +149,7 @@ def main(argv=None):
             selected = cv2.selectROIs('Select roof examples', np.array(rgb)[:,:,::-1].copy(), showCrosshair=True)
             cv2.destroyAllWindows()
             reference_boxes = [[int(x),int(y),int(x+w),int(y+h)] for x,y,w,h in selected if w>0 and h>0]
-        elif reference_boxes is None and args.image.resolve() == IMAGE_PATH and rgb.size == (749,865):
+        elif reference_boxes is None and is_bellus and rgb.size == (749,865):
             reference_boxes = REFERENCE_BOXES
         if not reference_boxes:
             parser.error('Select examples with --select-reference or --reference-box X1 Y1 X2 Y2.')
@@ -238,23 +242,25 @@ def main(argv=None):
                    note='Unverified model predictions, not ground-truth labels. NMS may merge nested same-class objects.')
     (out/'detections.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
     print(f'Done: {len(merged)} proposals after deduplication. Inspect bounding_boxes.png.', flush=True)
-    export_for_leaflet(out/'detections.json', args.image, (width, height))
+    try:
+        export_for_leaflet(out/'detections.json', args.image, (width, height), publish=not args.no_publish)
+    except Exception as exc:
+        if args.no_publish:
+            raise
+        print(f'Bỏ qua xuất GeoJSON: {exc}', flush=True)
     return out
 
 
-def export_for_leaflet(detections_json, image_path, size):
-    """Ghi detections.geojson (WGS84) và chép sang ../data/ cho trang Leaflet."""
+def export_for_leaflet(detections_json, image_path, size, *, publish=True):
+    """Ghi detections.geojson (WGS84) và tùy chọn chép sang ../data/."""
     from georef import GEOREF_IMAGE, LEAFLET_GEOJSON, export, read_georef
     georef_image = Path(image_path)
-    try:
-        if georef_image.resolve() != GEOREF_IMAGE and GEOREF_IMAGE.exists() \
-                and read_georef(GEOREF_IMAGE)[2] == tuple(size):
-            # Ảnh cùng kích thước với ảnh Bellus (vd. bellus_orthophoto.tif có georef sai) -> dùng georef đã nắn
-            georef_image = GEOREF_IMAGE
-        path = export(detections_json, georef_image, LEAFLET_GEOJSON)
-        print(f'GeoJSON: {path} -> {LEAFLET_GEOJSON} (mở index.html, tick "Phát hiện nhà (YOLOE)")', flush=True)
-    except Exception as exc:  # không làm hỏng kết quả nhận diện nếu ảnh không có georef
-        print(f'Bỏ qua xuất GeoJSON: {exc}', flush=True)
+    if georef_image.resolve() != GEOREF_IMAGE and GEOREF_IMAGE.exists() \
+            and read_georef(GEOREF_IMAGE)[2] == tuple(size):
+        # Ảnh cùng kích thước với ảnh Bellus (vd. bellus_orthophoto.tif có georef sai) -> dùng georef đã nắn
+        georef_image = GEOREF_IMAGE
+    path = export(detections_json, georef_image, LEAFLET_GEOJSON if publish else None)
+    print(f'GeoJSON: {path}' + (f' -> {LEAFLET_GEOJSON}' if publish else ''), flush=True)
 
 
 if __name__ == '__main__':
